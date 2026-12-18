@@ -792,7 +792,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     return text(value).toLowerCase().replace(/\u0451/g, "\u0435").replace(/[^a-z0-9\u0430-\u044f]+/gi, ' ').trim();
   }
   function movieYear(movie) {
-    var raw = text(movie && movie.year, movie && movie.release_year, movie && movie.release_date, movie && movie.first_air_date, movie && movie.premiere_date);
+    var raw = [movie && movie.year, movie && movie.release_year, movie && movie.release_date, movie && movie.first_air_date, movie && movie.premiere_date].map(text).find(Boolean) || '';
     var match = raw.match(/\b(18\d{2}|19\d{2}|20\d{2})\b/);
     return match ? Number(match[1]) : 0;
   }
@@ -1283,20 +1283,19 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     if (source.hls) quality['720p'] = source.hls;
     return Object.keys(quality).length > 1 ? quality : null;
   }
+  function hasStream(source) {
+    return Boolean(source && (source.hls || source.dash || source.dasha));
+  }
   function getSeasons(data) {
     var seasons = data && data.playlist && Array.isArray(data.playlist.seasons) ? data.playlist.seasons : [];
     return seasons.filter(function (season) {
-      return season && !season.blocked && Array.isArray(season.episodes) && season.episodes.some(function (episode) {
-        return episode && episode.hls;
-      });
+      return season && !season.blocked && Array.isArray(season.episodes) && season.episodes.some(hasStream);
     }).slice().sort(function (left, right) {
       return Number(left.season) - Number(right.season);
     });
   }
   function getEpisodes(season) {
-    return (season && Array.isArray(season.episodes) ? season.episodes : []).filter(function (episode) {
-      return episode && episode.hls;
-    }).slice().sort(function (left, right) {
+    return (season && Array.isArray(season.episodes) ? season.episodes : []).filter(hasStream).slice().sort(function (left, right) {
       return Number(left.episode) - Number(right.episode);
     });
   }
@@ -1311,8 +1310,8 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
   }
   function playMovie(data, movie) {
-    if (!data || !data.source || !(data.source.hls || data.source.dash || data.source.dasha)) {
-      throw pluginError('NO_STREAM', data && data.blocked ? 'Источник заблокировал этот фильм.' : 'Для фильма не найден HLS-поток.');
+    if (!data || !hasStream(data.source)) {
+      throw pluginError('NO_STREAM', data && data.blocked ? 'Источник заблокировал этот фильм.' : 'Для фильма не найден видеопоток.');
     }
     var item = {
       title: text(data.title || movie.title || movie.name) || 'Kinokino',
@@ -1347,7 +1346,6 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       return String(episode.episode) === String(selected.episode) && String(episode.id || '') === String(selected.id || '');
     }));
     var first = playlist[selectedIndex];
-    if (playlist.length > 1) first.playlist = playlist;
     window.Lampa.Player.playlist(playlist);
     window.Lampa.Player.play(first);
   }
@@ -1489,7 +1487,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     var button = $('<div class="full-start__button selector view--kinokino"><svg viewBox="0 0 24 24" width="512" height="512" aria-hidden="true" style="width:1em;height:1em"><path fill="currentColor" d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18.5v-13Zm6 2.25v8.5l6-4.25-6-4.25Z"/></svg><span>Kinokino</span></div>');
     var anchor = container.find('.view--torrent').first();
     if (anchor.length) anchor.after(button);else {
-      var buttons = container.find('.full-start__buttons').first();
+      var buttons = container.find('.full-start-new__buttons, .full-start__buttons').first();
       if (!buttons.length) return;
       buttons.append(button);
     }
@@ -1525,6 +1523,8 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     extractPlayerData: extractPlayerData,
     getEpisodes: getEpisodes,
     getSeasons: getSeasons,
+    hasStream: hasStream,
+    movieYear: movieYear,
     parseObjectLiteral: parseObjectLiteral,
     qualityFromStreams: qualityFromStreams,
     subtitlesFrom: subtitlesFrom,
