@@ -1275,6 +1275,14 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
       };
     });
   }
+  function qualityFromStreams(source) {
+    if (!source) return null;
+    var quality = {};
+    if (source.dash) quality['1080p'] = source.dash;
+    if (source.dasha) quality['1080p AV1'] = source.dasha;
+    if (source.hls) quality['720p'] = source.hls;
+    return Object.keys(quality).length > 1 ? quality : null;
+  }
   function getSeasons(data) {
     var seasons = data && data.playlist && Array.isArray(data.playlist.seasons) ? data.playlist.seasons : [];
     return seasons.filter(function (season) {
@@ -1303,16 +1311,20 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }
   }
   function playMovie(data, movie) {
-    if (!data || !data.source || !data.source.hls) {
+    if (!data || !data.source || !(data.source.hls || data.source.dash || data.source.dasha)) {
       throw pluginError('NO_STREAM', data && data.blocked ? 'Источник заблокировал этот фильм.' : 'Для фильма не найден HLS-поток.');
     }
     var item = {
       title: text(data.title || movie.title || movie.name) || 'Kinokino',
-      url: data.source.hls,
+      url: data.source.hls || data.source.dash || data.source.dasha,
       subtitles: subtitlesFrom(data.source.cc)
     };
+    var quality = qualityFromStreams(data.source);
+    if (quality) item.quality = quality;
     var timeline = makeTimeline(movie);
     if (timeline) item.timeline = timeline;
+    item.continue_play = true;
+    window.Lampa.Player.playlist([item]);
     window.Lampa.Player.play(item);
   }
   function playEpisode(seasonData, selected, movie) {
@@ -1321,9 +1333,12 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     var playlist = episodes.map(function (episode) {
       var item = {
         title: text(episode.title) || "\u0421\u0435\u0440\u0438\u044F ".concat(episode.episode),
-        url: episode.hls,
-        subtitles: subtitlesFrom(episode.cc)
+        url: episode.hls || episode.dash || episode.dasha,
+        subtitles: subtitlesFrom(episode.cc),
+        continue_play: true
       };
+      var quality = qualityFromStreams(episode);
+      if (quality) item.quality = quality;
       var timeline = makeTimeline(movie, seasonData.season, episode.episode);
       if (timeline) item.timeline = timeline;
       return item;
@@ -1333,8 +1348,8 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     }));
     var first = playlist[selectedIndex];
     if (playlist.length > 1) first.playlist = playlist;
-    window.Lampa.Player.play(first);
     window.Lampa.Player.playlist(playlist);
+    window.Lampa.Player.play(first);
   }
   function askManualId() {
     return new Promise(function (resolve) {
@@ -1511,6 +1526,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
     getEpisodes: getEpisodes,
     getSeasons: getSeasons,
     parseObjectLiteral: parseObjectLiteral,
+    qualityFromStreams: qualityFromStreams,
     subtitlesFrom: subtitlesFrom,
     validKinopoiskId: validKinopoiskId
   };
